@@ -1,57 +1,67 @@
-#!/usr/bin/env python3
-"""make.fun bounty u-hamsyh-the-solana-one-liner-open-d06f1b73.
+"""The Solana One-Liner Open — make.fun entry.
 
-Writes one original one-line pitch for the Solana network to
-/output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt).
-
-Stdlib only, no network, no randomness, no time dependence: every run
-writes byte-identical output. The write is atomic (temp file in the
-same directory + fsync + os.replace) and the file is re-read and
-verified byte-identical before the program exits.
-
-Gate rules enforced before writing: UTF-8, 1-200 characters, not
-only whitespace, single line, no trailing newline.
+Writes exactly one line of copy to ``<OUTPUT_DIR>/entry.txt``:
+a plain-language pitch for the Solana network, for someone who has
+never used it. Python 3 standard library only, no network, no input
+files, deterministic output.
 """
 
 import os
-from pathlib import Path
+import sys
 
-ENTRY = "On Solana, sending money to anyone costs less than a cent and lands in about a second \u2014 paying a friend feels less like banking, more like texting."
+ENTRY = (
+    "On Solana, sending money to anyone costs less than a cent and "
+    "lands in about a second \u2014 paying a friend feels less like "
+    "banking, more like texting."
+)
+
+MIN_CHARS = 1
+MAX_CHARS = 200
 
 
-def validate(text: str) -> bytes:
-    """Check the entry against the gate rules; return its UTF-8 bytes."""
-    if not 1 <= len(text) <= 200:
-        raise ValueError(f"entry must be 1-200 characters, got {len(text)}")
+def validate(text):
+    """Check the entry against the competition gate."""
+    if not isinstance(text, str):
+        raise ValueError("entry must be text")
+    if not (MIN_CHARS <= len(text) <= MAX_CHARS):
+        raise ValueError(
+            "entry must be %d-%d characters, got %d"
+            % (MIN_CHARS, MAX_CHARS, len(text))
+        )
     if not text.strip():
         raise ValueError("entry must not be only whitespace")
     if "\n" in text or "\r" in text:
         raise ValueError("entry must be a single line")
-    data = text.encode("utf-8")
-    if data.decode("utf-8") != text:
-        raise ValueError("entry failed UTF-8 round-trip")
-    return data
+    if any(ord(ch) < 0x20 and ch not in ("\t",) for ch in text):
+        raise ValueError("entry must not contain control characters")
+    if text.endswith(("\n", "\r")):
+        raise ValueError("entry must not end with a trailing newline")
+    text.encode("utf-8")  # must be encodable as UTF-8
+    return text
 
 
-def main() -> None:
-    data = validate(ENTRY)
+def main():
+    entry = validate(ENTRY)
+    out_dir = os.environ.get("OUTPUT_DIR", "/output")
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "entry.txt")
+    data = entry.encode("utf-8")
 
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out_path = out_dir / "entry.txt"
-    tmp_path = out_dir / "entry.txt.tmp"
+    # Atomic write: temp file in the same directory, then replace.
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "wb") as handle:
+        handle.write(data)
+    os.replace(tmp_path, path)
 
-    with open(tmp_path, "wb") as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp_path, out_path)
+    # Verify the written file byte for byte before exiting.
+    with open(path, "rb") as handle:
+        written = handle.read()
+    if written != data:
+        raise RuntimeError("verification failed: written bytes differ")
 
-    # Re-read and verify byte-identical; fail loudly rather than ever
-    # leaving a wrong entry behind.
-    if out_path.read_bytes() != data:
-        raise RuntimeError("entry.txt verification failed: bytes differ")
+    print("wrote %s (%d bytes)" % (path, len(data)))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
