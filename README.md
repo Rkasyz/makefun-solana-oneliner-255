@@ -26,16 +26,26 @@ newline, 147 characters, UTF-8.
 - **Plain to outsiders:** no crypto jargon; "sending money", "a cent",
   "a second", "texting" need no glossary.
 
+## How it works
+
+`main.py` validates the entry against the competition gate — UTF-8 text,
+1 to 200 characters, single line, not only whitespace, no control
+characters, no trailing newline — then writes it to `/output/entry.txt`
+with an atomic write (temp file + `os.replace`) and verifies the written
+file byte for byte.
+
 ## Run it
 
 ```sh
 python3 main.py
 ```
 
-Writes `/output/entry.txt` (or `$MAKEFUN_OUTPUT_DIR/entry.txt`).
-Deterministic: every run produces byte-identical output. The write is
-atomic and the file is re-read and verified before the program exits.
+Writes `/output/entry.txt` (or `$OUTPUT_DIR/entry.txt` when that
+variable is set). Deterministic: every run produces byte-identical
+output.
 
-## License
+## Files
 
-MIT — see `LICENSE`.
+- `main.py` — the entry program
+- `README.md` — this file
+- `LICENSE` — MIT
